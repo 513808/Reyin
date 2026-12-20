@@ -1,0 +1,31 @@
+# 构建产物（使用 GitHub Releases 分发 APK）
+build/
+dist/
+*.apk
+*.jks
+*.keystore
+web/logos.js
+android/assets/
+
+# 本地依赖、下载的 SDK 与缓存
+sdk/
+cache/
+tools/node_modules/
+tools/package.json
+tools/package-lock.json
+
+# 个人素材与测试输出，不随仓库发布
+samples/
+test-output/
+使用说明.txt
+tools/test_*.mjs
+tools/make_samples.mjs
+tools/make_public_shots.mjs
+
+# 编辑器 / 系统文件
+.DS_Store
+.idea/
+.vscode/
+*.iml
+__pycache__/
+*.pyc

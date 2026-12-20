@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea">
+<title>Reyin · 照片印框</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="29 24 50 60" xmlns="http://www.w3.org/2000/svg">
+          <rect x="33.5" y="27.5" width="41" height="53" rx="7" fill="#FFFDF8"/>
+          <rect x="37.5" y="31.5" width="33" height="32.5" rx="3.2" fill="#1A1C22"/>
+          <circle cx="62.5" cy="41" r="4.2" fill="#F0A03C"/>
+          <path d="M37.5 64 L46.5 52 L54 59.5 L60.5 50.5 L70.5 64 Z" fill="#FFFDF8"/>
+          <rect x="44.5" y="70.8" width="12" height="3" rx="1.5" fill="#1C1B18"/>
+          <rect x="58.5" y="70.8" width="5" height="3" rx="1.5" fill="#F0A03C"/>
+        </svg>
+      </span>
+      <div class="brand-text"><strong>Reyin</strong><span>照片印框</span></div>
+    </div>
+    <span class="offline-pill">离线处理</span>
+  </header>
+
+  <main class="content">
+    <div id="errorBanner" class="error-banner" hidden></div>
+
+    <section class="preview-card">
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="12" width="46" height="36" rx="5"></rect>
+            <circle cx="41" cy="24" r="4.5"></circle>
+            <path d="M12 41l12-12 9 9 6-6 13 12"></path>
+            <path d="M27 55h10"></path>
+          </svg>
+        </div>
+        <p class="empty-title">选择照片开始制作印框</p>
+        <p class="empty-sub">批量处理 · 自动读取相机参数 · 原图不会被修改</p>
+        <button id="btnPickEmpty" class="btn primary" type="button">选择照片</button>
+        <div class="empty-features" aria-hidden="true">
+          <span>EXIF 自动读取</span><span>品牌 Logo</span><span>批量保存</span>
+        </div>
+      </div>
+
+      <div id="previewWrap" hidden>
+        <div class="preview-stage">
+          <canvas id="previewCanvas"></canvas>
+          <div id="previewBusy" class="preview-busy" hidden><span class="spinner"></span>正在生成预览</div>
+        </div>
+        <div class="preview-meta">
+          <span id="previewName" class="preview-name"></span>
+          <span id="previewDim" class="preview-dim"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="stripSection" class="strip-section" hidden>
+      <div id="strip" class="strip"></div>
+    </section>
+
+    <section id="editor" class="editor" hidden>
+      <nav class="tabs" role="tablist" aria-label="设置">
+        <button class="tab active" data-tab="layout" type="button" role="tab">版式</button>
+        <button class="tab" data-tab="text" type="button" role="tab">文字</button>
+        <button class="tab" data-tab="output" type="button" role="tab">输出</button>
+      </nav>
+
+      <!-- 版式 -->
+      <div class="panel" id="panel-layout">
+        <div class="section">
+          <h2>背景</h2>
+          <div class="seg" id="segBgMode" role="group" aria-label="背景模式">
+            <button type="button" data-v="blur" class="active">模糊</button>
+            <button type="button" data-v="solid">纯色</button>
+          </div>
+          <div class="row" id="rowSolidColor" hidden>
+            <label for="inpSolidColor">底色</label>
+            <div class="row-end">
+              <input id="inpSolidColor" type="color" value="#f2eee6">
+              <span class="val" id="solidColorText">#f2eee6</span>
+            </div>
+          </div>
+          <div class="slider-row" id="rowBlur">
+            <label for="inpBlurLevel">模糊强度</label>
+            <input id="inpBlurLevel" type="range" min="0" max="200" step="5">
+            <output data-out="inpBlurLevel">100%</output>
+          </div>
+          <div class="row" id="rowDarken">
+            <label for="inpDarken">背景压暗</label>
+            <input id="inpDarken" class="switch" type="checkbox">
+          </div>
+          <div class="row">
+            <label for="selBgRate">背景比例</label>
+            <select id="selBgRate">
+              <option value="auto">自动（跟随照片）</option>
+              <option value="1:1">1 : 1</option>
+              <option value="4:3">4 : 3</option>
+              <option value="3:4">3 : 4</option>
+              <option value="3:2">3 : 2</option>
+              <option value="2:3">2 : 3</option>
+              <option value="16:9">16 : 9</option>
+              <option value="9:16">9 : 16</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>主体</h2>
+          <div class="slider-row">
+            <label for="inpMainWidth">主图宽度</label>
+            <input id="inpMainWidth" type="range" min="50" max="100" step="1">
+            <output data-out="inpMainWidth">90%</output>
+          </div>
+          <div class="slider-row">
+            <label for="inpMinMargin">上下最小边距</label>
+            <input id="inpMinMargin" type="range" min="0" max="10" step="0.5">
+            <output data-out="inpMinMargin">0%</output>
+          </div>
+          <div class="slider-row">
+            <label for="inpTextMargin">文字间距</label>
+            <input id="inpTextMargin" type="range" min="0" max="3" step="0.1">
+            <output data-out="inpTextMargin">0.4%</output>
+          </div>
+          <div class="row">
+            <label for="inpRadiusOn">圆角</label>
+            <input id="inpRadiusOn" class="switch" type="checkbox">
+          </div>
+          <div class="slider-row" id="rowRadius">
+            <label for="inpRadius">圆角大小</label>
+            <input id="inpRadius" type="range" min="0" max="10" step="0.1">
+            <output data-out="inpRadius">2.1%</output>
+          </div>
+          <div class="row">
+            <label for="inpShadowOn">阴影</label>
+            <input id="inpShadowOn" class="switch" type="checkbox">
+          </div>
+          <div class="slider-row" id="rowShadow">
+            <label for="inpShadow">阴影强度</label>
+            <input id="inpShadow" type="range" min="0" max="20" step="0.5">
+            <output data-out="inpShadow">6%</output>
+          </div>
+          <div class="row">
+            <label for="inpLandscape">横屏输出</label>
+            <input id="inpLandscape" class="switch" type="checkbox">
+          </div>
+        </div>
+      </div>
+
+      <!-- 文字 -->
+      <div class="panel" id="panel-text" hidden>
+        <div class="section">
+          <div class="section-head">
+            <h2>显示内容</h2>
+            <div class="preset-row">
+              <button class="chip-btn" data-preset="classic" type="button">经典</button>
+              <button class="chip-btn" data-preset="minimal" type="button">极简</button>
+              <button class="chip-btn" data-preset="full" type="button">参数控</button>
+            </div>
+          </div>
+          <p class="hint">照片下方会按下面的顺序显示内容；没有的信息会自动隐藏，可随时开关或调整样式。</p>
+          <div id="lineList" class="line-list"></div>
+          <div id="addLineRow" class="add-line-row">
+            <button type="button" class="chip add-line" data-type="camera">＋ 品牌 · 型号</button>
+            <button type="button" class="chip add-line" data-type="params">＋ 拍摄参数</button>
+            <button type="button" class="chip add-line" data-type="lens">＋ 镜头</button>
+            <button type="button" class="chip add-line" data-type="date">＋ 日期</button>
+            <button type="button" class="chip add-line" data-type="signature">＋ 签名</button>
+            <button type="button" class="chip add-line" data-type="text">＋ 自定义文字</button>
+          </div>
+          <div class="row">
+            <label for="inpSignature">个性签名</label>
+            <input id="inpSignature" class="text-input" type="text" placeholder="留空则不显示" autocomplete="off">
+          </div>
+          <div class="row">
+            <label for="selFont">默认字体</label>
+            <select id="selFont">
+              <option value="sans">无衬线</option>
+              <option value="serif">衬线</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>手动参数（当前照片）</h2>
+          <p class="hint">照片没有 EXIF 或参数不全时可以补上；留空则使用自动读取的值。</p>
+          <div class="brand-pick">
+            <span class="brand-pick-title">相机品牌（点选后使用内置 Logo）</span>
+            <div id="brandChips" class="chips"></div>
+          </div>
+          <div class="param-grid" id="overrideGrid">
+            <label>品牌<input class="text-input" data-key="Make" type="text" autocomplete="off" spellcheck="false"></label>
+            <label>型号<input class="text-input" data-key="Model" type="text" autocomplete="off" spellcheck="false"></label>
+            <label>镜头<input class="text-input" data-key="LensModel" type="text" autocomplete="off" spellcheck="false"></label>
+            <label>焦距 (mm)<input class="text-input" data-key="FocalLength" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>等效焦距<input class="text-input" data-key="FocalLengthIn35mmFormat" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>光圈 f/<input class="text-input" data-key="FNumber" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label>快门 (s)<input class="text-input" data-key="ExposureTime" type="text" placeholder="如 1/250" autocomplete="off"></label>
+            <label>ISO<input class="text-input" data-key="ISO" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label>拍摄日期<input class="text-input" data-key="DateTimeOriginal" type="text" placeholder="2026-10-02" autocomplete="off"></label>
+          </div>
+          <button id="btnClearOverrides" class="btn subtle" type="button">清空当前照片的手动参数</button>
+        </div>
+      </div>
+
+      <!-- 输出 -->
+      <div class="panel" id="panel-output" hidden>
+        <div class="section">
+          <h2>尺寸与格式</h2>
+          <div class="row">
+            <label for="selMaxEdge">输出尺寸</label>
+            <select id="selMaxEdge">
+              <option value="4096">长边 4096（推荐）</option>
+              <option value="3072">长边 3072</option>
+              <option value="2048">长边 2048</option>
+              <option value="0">原始尺寸</option>
+            </select>
+          </div>
+          <div class="seg" id="segFormat" role="group" aria-label="输出格式">
+            <button type="button" data-v="jpeg" class="active">JPG</button>
+            <button type="button" data-v="png">PNG</button>
+          </div>
+          <div class="slider-row" id="rowQuality">
+            <label for="inpQuality">JPG 质量</label>
+            <input id="inpQuality" type="range" min="60" max="100" step="1">
+            <output data-out="inpQuality">100</output>
+          </div>
+          <p class="hint">输出尺寸指生成图片较长边的上限，原图不会被改动；「原始尺寸」超过约 4800 万像素时会自动等比缩小。</p>
+        </div>
+        <div class="section">
+          <h2>重置</h2>
+          <button id="btnResetOptions" class="btn subtle" type="button">恢复默认设置</button>
+        </div>
+        <div class="section about">
+          <h2>关于</h2>
+          <p><strong>Reyin 1.0.2</strong> · 照片印框</p>
+        </div>
+      </div>
+    </section>
+
+    <p class="footnote">
+      全部在本机离线处理 · 不需要联网 · 输出保存在相册<br>
+      <span class="footnote-dev">由deepseek克隆开发</span><br>
+      <span class="footnote-src">基于开源项目「壹印」克隆而来 · 感谢原作者</span>
+    </p>
+  </main>
+
+  <footer class="bottombar">
+    <button id="btnAdd" class="btn ghost" type="button">＋ 照片</button>
+    <button id="btnSave" class="btn primary grow" type="button" disabled>保存到相册</button>
+  </footer>
+</div>
+
+<input id="fileInput" type="file" accept="image/*" multiple hidden>
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/exifr.umd.js"></script>
+<script src="logos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

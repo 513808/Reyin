@@ -1,0 +1,152 @@
+<div align="center">
+
+<img src="docs/icon.png" width="96" alt="Reyin 图标">
+
+# Reyin · 照片印框
+
+**由 AI（DeepSeek）克隆开发的 Android 离线照片印框工具**
+
+功能与品牌 Logo 素材基于开源项目 [ggchivalrous/yiyin（壹印）](https://github.com/ggchivalrous/yiyin)（GPL-3.0）
+
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-10%2B-3DDC84.svg)](#下载与安装)
+[![Version](https://img.shields.io/badge/version-1.0.2-b45309.svg)](https://github.com/513808/Reyin/releases)
+[![AI cloned](https://img.shields.io/badge/AI--cloned-DeepSeek-6f42c1.svg)](#ai-声明与来源)
+
+</div>
+
+> **AI 声明与来源**
+>
+> 本项目由 **AI（DeepSeek）** 在用户指导下**克隆开发**：功能、版式规则和品牌 Logo 素材参考开源桌面软件 **壹印**（[ggchivalrous/yiyin](https://github.com/ggchivalrous/yiyin)，GPL-3.0）；Android 端的 Java 壳、网页界面和 Canvas 渲染引擎由 AI 重新编写。
+>
+> 它**不是**原项目的官方 Android 版，与原项目作者无关。请支持原项目：<https://github.com/ggchivalrous/yiyin>
+
+Reyin 是一个完全离线的安卓照片印框工具：选择照片 → 自动读取 EXIF 相机参数 → 实时预览版式 → 批量保存到相册。适合给相机照片、CCD 照片加上带相机 Logo、参数和签名信息的边框。无广告、无网络权限、不需要账号。
+
+## 效果
+
+<p align="center">
+  <img src="docs/screenshots/01-home.png" width="195" alt="首页">
+  <img src="docs/screenshots/02-editor.png" width="195" alt="版式">
+  <img src="docs/screenshots/03-content.png" width="195" alt="文字内容">
+  <img src="docs/screenshots/04-output.png" width="195" alt="输出">
+</p>
+
+<p align="center">
+  <img src="docs/demo-dog.jpg" width="400" alt="示例原图：Nikon D60 拍摄的狗">
+  <img src="docs/screenshots/sample-output.jpg" width="400" alt="Reyin 生成效果">
+</p>
+<p align="center"><sub>示例原图：<code>DSC_0257.JPG</code>（Nikon D60，由项目作者提供） → Reyin 生成效果</sub></p>
+
+## 下载与安装
+
+- 最新版 APK：[Releases · Reyin](https://github.com/513808/Reyin/releases/latest)
+- 文件：`Reyin-v1.0.2.apk`（约 140 KB）
+- 包名：`com.dsh.reyin` ｜ 最低 Android 10（minSdk 29）｜ targetSdk 34
+- 不申请任何权限：没有网络权限，也没有存储权限（选图走系统文件选择器，保存走 MediaStore）
+- 输出目录：相册 `Pictures/Reyin`，不会改动原图
+
+安装步骤：下载 APK → 在手机「文件」里点开 → 如系统提示，允许安装未知来源应用 → 安装并打开。
+
+> 安装包是自签名 APK，不在任何应用商店上架。本仓库 Release 均由维护者使用同一把本地签名钥签署；自行从源码构建会生成新的本地签名钥，无法覆盖安装 Release 版，需要先卸载。
+
+## 主要功能
+
+- **批量选图**：一次选多张，按顺序读取 EXIF 并逐张生成。
+- **EXIF 读取**：品牌、型号、镜头、焦距、等效焦距、光圈、快门、ISO、拍摄日期、曝光档位、曝光补偿、测光模式、白平衡。读不到的字段会自动留空，不会出现 `f/0`、`0mm` 之类的残缺参数。
+- **版式调整**：模糊背景 / 纯色背景、模糊强度、背景压暗、背景比例（1:1、4:3、3:4、3:2、2:3、16:9、9:16）、主图宽度占比、上下最小边距、文字间距、圆角、阴影、横屏输出。
+- **文字内容**：不再使用 `{Make}`、`{ISO}` 这类占位符，改成清晰的中文内容块：
+  - 品牌 · 型号 / 拍摄参数 / 镜头 / 拍摄日期 / 个性签名 / 自定义文字
+  - 每块下方实时显示当前照片的实际效果；可开关、上下排序、删除、调字号（相对画面高度的百分比）、粗体 / 斜体、颜色。
+  - 点虚线按钮添加内容；填写「个性签名」时自动加上签名块。「经典 / 极简 / 参数控」是一键排版预设。
+- **相机品牌 Logo**：内置 11 个海外相机品牌（白 / 黑两套 SVG，随背景自动配色）：佳能 Canon、尼康 Nikon、索尼 Sony、松下 Panasonic（显示 LUMIX）、奥林巴斯 Olympus、富士 Fujifilm、徕卡 Leica、哈苏 Hasselblad、宾得 Pentax、理光 Ricoh、适马 Sigma。
+  - 支持常见别名：LUMIX → 松下，OM Digital Solutions / OM System → 奥林巴斯；没有厂商信息时可按 EOS / PowerShot / IXUS、COOLPIX、ILCE、FinePix 等系列名识别。
+  - 用了品牌 Logo 时，会自动去掉型号里重复的品牌词（`NIKON D60` → Logo + `D60`）。
+  - 老相机、CCD 相机或没有 EXIF 的照片：在「文字 → 手动参数」里点选相机品牌即可套用 Logo；手动参数可以补品牌、型号、镜头、焦距、等效焦距、光圈、快门、ISO、日期。
+- **输出**：长边 4096 / 3072 / 2048 / 原始尺寸；JPG（质量 60–100）/ PNG。选择「原始尺寸」且超过约 4800 万像素时会自动等比缩小，并在预览中标示「已限缩」，避免手机内存不足。
+- **不完整的文字自动处理**：单行超宽时自动缩小字号，保证完整显示；整行没有有效信息时自动隐藏。
+- **保存**：逐张生成并通过 JS 桥分块写入相册 `Pictures/Reyin`（Android 10+ 无需存储权限）。设置自动保存，照片只存在内存里，不保存副本。
+
+### 1.0.2 的界面与图标
+
+- 新版「印片」应用图标：深墨渐变底 + 白色相纸、山、太阳和底部文字条；自适应图标，顶栏品牌标记同步。
+- 选项卡滚动时吸附在顶栏下方；长文件名自动换行；输出尺寸下拉标签不再截断；字号 `%` 与输入框留出间距。
+- 文字页的粗体 / 斜体改为按钮，添加内容改为紧凑的虚线按钮，内容块实时预览。
+- 「关于」精简为版本号一行，页脚标注开发来源。
+
+## 从源码构建
+
+不需要 Gradle，直接使用 Android SDK 工具手工打包：
+
+```bash
+# 依赖：JDK 17+、Android SDK platform 34 + build-tools 34.0.0（ANDROID_HOME 可指定）、
+#       Node.js 18+、zip、unzip；系统没有 aapt2 / zipalign / apksigner 时会使用 SDK 自带版本。
+#       重新生成图标需要 Python 3 + Pillow。
+
+export ANDROID_HOME=/path/to/android-sdk
+node tools/build_assets.mjs      # 把 CSS/JS/Logo 内联成 android/assets/index.html
+python3 tools/make_icon.py       # 可选：重新生成图标（加 --preview 输出预览图）
+bash tools/build.sh              # aapt2 → javac → d8 → zip → zipalign → apksigner
+```
+
+产物在 `dist/Reyin-v1.0.2.apk`。
+
+签名可用环境变量指定：
+
+```bash
+export REYIN_KEYSTORE=/path/to/your.jks
+export REYIN_KEY_ALIAS=reyin
+export REYIN_KEY_PASS=your-password
+export REYIN_VERSION=1.0.2
+```
+
+不设置 `REYIN_KEYSTORE` 时，脚本会生成一个仅供本地测试的 `dist/reyin-local.jks`（口令为本地默认值），**不要用它发布正式版本**。
+
+> Linux arm64 主机：Google 官方 SDK 的 aapt2 / zipalign 是 x86_64 二进制，脚本会优先使用系统自带的 arm64 版本（`apt install aapt2 zipalign apksigner`）。
+
+## 项目结构
+
+```
+web/                页面源码
+  index.html        界面结构
+  style.css         样式
+  app.js            Canvas 印框引擎、EXIF 处理、UI 逻辑
+  vendor/           exifr 7.1.3（MIT）及许可
+  logos/            品牌 Logo SVG（来自壹印仓库，GPL-3.0）及许可
+android/            Android 工程
+  AndroidManifest.xml
+  src/.../MainActivity.java   WebView 壳、文件选择器、MediaStore 分块保存桥
+  res/              mipmap 图标、自适应图标、主题
+  assets/           构建时生成的内联页面（不提交）
+tools/              构建与图标脚本
+docs/               README 使用的截图、图标与示例照片
+```
+
+## 已知限制
+
+- 最低 Android 10；在较旧 WebView / 系统上未做完整兼容测试。
+- HEIC 等浏览器无法解码的格式会提示失败，建议使用 JPG / PNG。
+- 「原始尺寸」超过约 4800 万像素会自动缩小；输出长边可能因取整少 1 像素。
+- 自签名 APK；如果要和朋友保持可覆盖升级，需要继续用同一把签名钥。
+- 本项目由 AI 生成代码，虽经过本地测试（无头浏览器渲染、导出与 APK 校验），但未在所有机型上验证；使用前请自行备份原图。
+- 只处理照片，不处理 RAW 格式；不包含修图、裁剪功能。
+
+## 许可、署名与商标
+
+- 本项目以 **GNU General Public License v3.0** 发布，见 [LICENSE](LICENSE)。可选择任何更高版本（GPL-3.0-or-later）。
+- **原项目**：壹印 / yiyin，作者 ggchivalrous，GPL-3.0，<https://github.com/ggchivalrous/yiyin>。本仓库是其功能的 Android 克隆实现，并延续 GPL-3.0。
+- **AI 声明**：代码与文档由 AI（DeepSeek）在用户指导下生成 / 改写；界面、页脚与本文档均注明了 AI 克隆来源。
+- **Logo 素材**：`web/logos/*.svg` 来自壹印仓库的 `web/public/logo/`，依 GPL-3.0 使用，许可文本见 `web/logos/LICENSE-yiyin.txt`。
+- **EXIF 解析**：exifr 7.1.3，MIT 许可，见 `web/vendor/EXIFR-LICENSE.txt`。
+- 品牌名称与 Logo 是其各自所有者的商标；这里仅用于标识 EXIF 中的相机品牌，与本项目没有关联或背书关系。
+- 完整第三方声明见 [NOTICE](NOTICE)。
+
+## English
+
+**Reyin** is an offline Android photo-frame / watermark app: pick photos, read EXIF, preview live, and batch-save frames with camera-brand logos, camera settings and a signature to the gallery.
+
+> **AI-cloned disclosure**: This project was cloned and rewritten by AI (DeepSeek) under user direction, based on the open-source desktop app [yiyin](https://github.com/ggchivalrous/yiyin) by ggchivalrous (GPL-3.0). It is an independent Android implementation, not an official Android port, and is not affiliated with or endorsed by the original author. Brand logo SVGs come from the original repository. Licensed under GPL-3.0.
+
+Features: batch processing, EXIF parsing, blurred/solid backgrounds, adjustable margins/rounded corners/shadows, editable text content blocks (camera+model, exposure settings, lens, date, signature, custom text), 11 built-in camera-brand logos, manual metadata override, output caps (long edge 4096/3072/2048/original with a 48 MP safety auto-shrink), JPG/PNG, saves to `Pictures/Reyin` with no storage permission and no network permission.
+
+Read the Chinese sections above for installation, build steps and limitations.
