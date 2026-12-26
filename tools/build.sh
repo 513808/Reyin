@@ -35,7 +35,7 @@ done
 
 OUT="$ROOT/build"
 DIST="$ROOT/dist"
-VERSION="${REYIN_VERSION:-1.0.2}"
+VERSION="${REYIN_VERSION:-1.0.3}"
 KEYSTORE="${REYIN_KEYSTORE:-$DIST/reyin-local.jks}"
 KEY_ALIAS="${REYIN_KEY_ALIAS:-reyin}"
 if [ -z "${REYIN_KEY_PASS:-}" ]; then

@@ -61,6 +61,12 @@
     </section>
 
     <section id="stripSection" class="strip-section" hidden>
+      <div class="strip-head">
+        <span class="strip-title">照片 <b id="stripCount">0</b> 张</span>
+        <button id="btnDeletePhotos" class="strip-delete" type="button" aria-label="删除照片">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M6 7l1 13h10l1-13"></path></svg>删除照片
+        </button>
+      </div>
       <div id="strip" class="strip"></div>
     </section>
 
@@ -68,9 +74,9 @@
       <nav class="tabs" role="tablist" aria-label="设置">
         <button class="tab active" data-tab="layout" type="button" role="tab">版式</button>
         <button class="tab" data-tab="text" type="button" role="tab">文字</button>
+        <button class="tab" data-tab="info" type="button" role="tab">照片信息</button>
         <button class="tab" data-tab="output" type="button" role="tab">输出</button>
       </nav>
-
       <!-- 版式 -->
       <div class="panel" id="panel-layout">
         <div class="section">
@@ -107,6 +113,11 @@
               <option value="16:9">16 : 9</option>
               <option value="9:16">9 : 16</option>
             </select>
+          </div>
+          <div class="slider-row" id="rowFrameScale">
+            <label for="inpFrameScale">边框大小</label>
+            <input id="inpFrameScale" type="range" min="0" max="200" step="5">
+            <output data-out="inpFrameScale">100%</output>
           </div>
         </div>
 
@@ -186,9 +197,18 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- 照片信息 -->
+      <div class="panel" id="panel-info" hidden>
         <div class="section">
-          <h2>手动参数（当前照片）</h2>
-          <p class="hint">照片没有 EXIF 或参数不全时可以补上；留空则使用自动读取的值。</p>
+          <h2>照片信息</h2>
+          <p class="hint">这些信息用于照片上的品牌、参数和日期文字。留空的字段会自动使用照片自身的 EXIF。</p>
+          <div class="seg" id="segInfoScope" role="group" aria-label="照片信息修改范围">
+            <button type="button" data-v="global" class="active">全部照片</button>
+            <button type="button" data-v="photo">仅当前照片</button>
+          </div>
+          <p class="hint" id="infoScopeHint"></p>
           <div class="brand-pick">
             <span class="brand-pick-title">相机品牌（点选后使用内置 Logo）</span>
             <div id="brandChips" class="chips"></div>
@@ -204,7 +224,10 @@
             <label>ISO<input class="text-input" data-key="ISO" type="text" inputmode="numeric" autocomplete="off"></label>
             <label>拍摄日期<input class="text-input" data-key="DateTimeOriginal" type="text" placeholder="2026-10-02" autocomplete="off"></label>
           </div>
-          <button id="btnClearOverrides" class="btn subtle" type="button">清空当前照片的手动参数</button>
+          <div class="info-actions">
+            <button id="btnApplyInfoToAll" class="btn subtle" type="button">用当前照片的信息应用到全部</button>
+            <button id="btnClearOverrides" class="btn subtle" type="button">清空全部照片的手动参数</button>
+          </div>
         </div>
       </div>
 
@@ -238,7 +261,7 @@
         </div>
         <div class="section about">
           <h2>关于</h2>
-          <p><strong>Reyin 1.0.2</strong> · 照片印框</p>
+          <p><strong>Reyin 1.0.3</strong> · 照片印框</p>
         </div>
       </div>
     </section>
@@ -254,6 +277,35 @@
     <button id="btnAdd" class="btn ghost" type="button">＋ 照片</button>
     <button id="btnSave" class="btn primary grow" type="button" disabled>保存到相册</button>
   </footer>
+</div>
+
+<div id="deleteModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div id="deleteBackdrop" class="modal-backdrop"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <button id="btnDeleteCancel" class="text-btn" type="button">取消</button>
+      <h2 id="deleteTitle">选择要删除的照片</h2>
+      <button id="btnSelectAll" class="text-btn" type="button">全选</button>
+    </div>
+    <p class="sheet-hint">可多选；只会从当前编辑列表移除，不会删除相册里的原图。</p>
+    <div id="deleteGrid" class="delete-grid"></div>
+    <div class="sheet-foot">
+      <span id="deleteSelectedCount">已选 0 张</span>
+      <button id="btnDeleteSelected" class="btn danger" type="button" disabled>删除所选</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmModal" class="modal modal-confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div id="confirmBackdrop" class="modal-backdrop"></div>
+  <div class="dialog">
+    <h2 id="confirmTitle">确认删除？</h2>
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button id="btnConfirmCancel" class="btn ghost" type="button">取消</button>
+      <button id="btnConfirmDelete" class="btn danger" type="button">删除</button>
+    </div>
+  </div>
 </div>
 
 <input id="fileInput" type="file" accept="image/*" multiple hidden>

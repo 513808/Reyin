@@ -1,8 +1,8 @@
-/* Reyin 1.0.2 — 离线照片印框 */
+/* Reyin 1.0.3 — 离线照片印框 */
 (function () {
   'use strict';
 
-  var VERSION = '1.0.2';
+  var VERSION = '1.0.3';
   var STORAGE_KEY = 'reyin.options.v1';
   var PREVIEW_MAX = 1200;
   // 「原始尺寸」超过该像素数时会自动等比缩小，避免 WebView 内存不足
@@ -34,6 +34,42 @@
     { key: 'ricoh', name: 'Ricoh', label: '理光' },
     { key: 'sigma', name: 'Sigma', label: '适马' }
   ];
+  var CN_BRANDS = [
+    ['佳能', 'canon'], ['尼康', 'nikon'], ['索尼', 'sony'], ['松下', 'panasonic'],
+    ['奥林巴斯', 'olympus'], ['富士', 'fujifilm'], ['徕卡', 'leica'], ['哈苏', 'hasselblad'],
+    ['宾得', 'pentax'], ['理光', 'ricoh'], ['适马', 'sigma']
+  ];
+  // 老相机常见的厂商别名
+  var MAKE_ALIASES = [
+    ['matsushita', 'panasonic'], ['lumix', 'panasonic'],
+    ['omdigital', 'olympus'], ['omsystem', 'olympus'],
+    ['asahi', 'pentax'], ['fuji', 'fujifilm']
+  ];
+  // 没有有效厂商信息时，按型号系列兜底（卡片机 / 冷门系列）
+  var MODEL_SERIES = [
+    ['canon', /\b(?:eos|powershot|ixus|ixy|elph|kiss)\b/i],
+    ['nikon', /\b(?:coolpix|nikon\s*1|1\s*[jvs]\d+|d\d{1,4}[a-z]*|df|z\s*(?:[5-9]|30|50|fc|f)(?:\s*ii)?)\b/i],
+    ['panasonic', /\b(?:lumix|dmc|dc)\b/i],
+    ['panasonic', /\b(?:fz|lx|tz|zs|fs|fp|fh|ft|sz|lz|ls|gx|gh|gf|gm)\d{1,4}[a-z0-9]*\b/i],
+    ['olympus', /\b(?:camedia|stylus|tough|om-d|omd|pen|mju)\b|μ/i],
+    ['olympus', /\bE-(?:\d{1,3}[A-Z]*|[PM](?:L|M)?\d+[A-Z]*)\b/i],
+    ['olympus', /\b(?:XZ|TG|SZ|FE)-?\d{1,4}[A-Z]*\b/i],
+    ['olympus', /\bSP-?\d{2,4}[A-Z]*\b/i],
+    ['olympus', /\bC-\d{3,4}[A-Z]*\b/i],
+    ['sony', /\b(?:dsc|ilce|nex|slt)[- ]?[a-z0-9]/i],
+    ['sony', /\balpha\b/i],
+    ['fujifilm', /finepix|gfx/i],
+    ['fujifilm', /\bX-?(?:T|Pro|E|H|S|A|M|F)\d*\b/i],
+    ['fujifilm', /\b(?:X100[A-Z]?|X70|X80|XQ\d+)\b/i],
+    ['pentax', /\bK-?\d{1,2}\b/i],
+    ['pentax', /\bK-S\d\b|\b645[DZ]\b|\bQ-?(?:7|10|S1)\b|\*ist\b/i],
+    ['ricoh', /\bGR(?:IIIx?|II|IV|Digital)?\b/i],
+    ['ricoh', /\b(?:GXR|Theta)\b/i],
+    ['sigma', /\bDP[123]\b|\bSD\d+\b|\bSD\s*Quattro\b|\bfp(?:\s*L)?\b/i],
+    ['leica', /\b(?:D|V|C)-?LUX\b|\bDigilux\b|\bM(?:8|9|10|11|Monochrom)\b|\bQ[23]\b/i],
+    ['hasselblad', /\b(?:X1D|X2D|907X|H\dD|Lunar|Stellar)\b/i]
+  ];
+  var FIELD_KEYS = ['Make', 'Model', 'LensModel', 'FocalLength', 'FocalLengthIn35mmFormat', 'FNumber', 'ExposureTime', 'ISO', 'DateTimeOriginal'];
 
   var EXPOSURE_PROGRAM = {
     '1': '手动', 'manual': '手动', 'manualdirectexposure': '手动',
@@ -207,38 +243,55 @@
     return Promise.all(jobs);
   }
 
-  function matchBrandText(text) {
+  function brandKeyFromMakeText(text) {
     var raw = String(text || '');
     // 中文品牌名也能识别（手动填写或部分相机 EXIF）
-    var CN_BRANDS = [
-      ['佳能', 'canon'], ['尼康', 'nikon'], ['索尼', 'sony'], ['松下', 'panasonic'],
-      ['奥林巴斯', 'olympus'], ['富士', 'fujifilm'], ['徕卡', 'leica'], ['哈苏', 'hasselblad'],
-      ['宾得', 'pentax'], ['理光', 'ricoh'], ['适马', 'sigma']
-    ];
     for (var c = 0; c < CN_BRANDS.length; c++) {
       if (raw.indexOf(CN_BRANDS[c][0]) >= 0) return CN_BRANDS[c][1];
     }
     var lc = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!lc) return null;
-    // 常见别名：LUMIX → 松下；OM Digital / OM System → 奥林巴斯
-    if (lc.indexOf('lumix') >= 0) return 'panasonic';
-    if (lc.indexOf('omdigital') >= 0 || lc.indexOf('omsystem') >= 0) return 'olympus';
+    for (var a = 0; a < MAKE_ALIASES.length; a++) {
+      if (lc.indexOf(MAKE_ALIASES[a][0]) >= 0) return MAKE_ALIASES[a][1];
+    }
     for (var i = 0; i < BRAND_KEYS.length; i++) {
       if (lc.indexOf(BRAND_KEYS[i]) >= 0) return BRAND_KEYS[i];
     }
-    // 没有厂商信息时，用常见的系列名兜底（微单 / 单反 / CCD 卡片机都适用）
-    if (lc.indexOf('eos') >= 0 || lc.indexOf('powershot') >= 0 || lc.indexOf('ixus') >= 0) return 'canon';
-    if (lc.indexOf('coolpix') >= 0) return 'nikon';
-    if (lc.indexOf('ilce') >= 0) return 'sony';
-    if (lc.indexOf('finepix') >= 0) return 'fujifilm';
+    return null;
+  }
+
+  function isGenericMake(make) {
+    var raw = trimStr(make);
+    if (!raw) return true;
+    if (raw.indexOf('未知') >= 0) return true;
+    var lc = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!lc) return true;
+    if (lc === 'na' || lc === 'none' || lc === 'camera' || lc === 'unknown' ||
+        lc === 'unknowncamera' || lc === 'unknownmaker' || lc === 'notavailable') return true;
+    return lc.indexOf('digitalcamera') === 0;
+  }
+
+  function brandKeyFromModelText(model) {
+    var raw = trimStr(model);
+    if (!raw) return null;
+    var direct = brandKeyFromMakeText(raw);
+    if (direct) return direct;
+    for (var i = 0; i < MODEL_SERIES.length; i++) {
+      if (MODEL_SERIES[i][1].test(raw)) return MODEL_SERIES[i][0];
+    }
     return null;
   }
 
   function logoKeyForMake(make, model) {
-    var byMake = matchBrandText(make);
+    var mk = trimStr(make);
+    var md = trimStr(model);
+    var byMake = brandKeyFromMakeText(mk);
+    var byModel = brandKeyFromModelText(md);
+    // 宾得被理光收购后，EXIF 的 Make 可能是 RICOH IMAGING，但型号仍是 PENTAX
+    if (byMake === 'ricoh' && byModel === 'pentax') return 'pentax';
     if (byMake) return byMake;
-    // 只有厂商缺失时才用型号系列兜底，避免手机/其他厂商照片误套相机品牌
-    if (!trimStr(make)) return matchBrandText(model);
+    // 只在厂商缺失/无效时用型号兜底，避免手机或其他厂商照片误套相机品牌
+    if (isGenericMake(mk)) return byModel;
     return null;
   }
 
@@ -535,6 +588,33 @@
     for (var i = lines.length - 1; i >= 0; i--) {
       lines[i].top = y - lines[i].height;
       y = lines[i].top;
+    }
+
+    // 边框大小：按原有自动留白的比例缩放四周边框（仅「自动」背景比例下生效）
+    var frameScale = options.frameScale == null ? 100 : Number(options.frameScale);
+    if (!isFinite(frameScale)) frameScale = 100;
+    frameScale = clamp(frameScale, 0, 200) / 100;
+    if (rateStr === 'auto' && Math.abs(frameScale - 1) > 1e-9) {
+      var cLeft = main.x;
+      var cTop = main.y;
+      var cRight = main.x + main.w;
+      var cBottom = main.y + main.h;
+      for (var li = 0; li < lines.length; li++) {
+        var lx = (finalW - lines[li].totalW) / 2;
+        if (lx < cLeft) cLeft = lx;
+        if (lx + lines[li].totalW > cRight) cRight = lx + lines[li].totalW;
+        if (lines[li].top < cTop) cTop = lines[li].top;
+        if (lines[li].top + lines[li].height > cBottom) cBottom = lines[li].top + lines[li].height;
+      }
+      var newW = Math.max(1, Math.ceil((cRight - cLeft) + cLeft * frameScale + (finalW - cRight) * frameScale));
+      var newH = Math.max(1, Math.ceil((cBottom - cTop) + cTop * frameScale + (finalH - cBottom) * frameScale));
+      var dx = cLeft * frameScale - cLeft;
+      var dy = cTop * frameScale - cTop;
+      main.x += dx;
+      main.y += dy;
+      for (var lj = 0; lj < lines.length; lj++) lines[lj].top += dy;
+      finalW = newW;
+      finalH = newH;
     }
 
     return {
@@ -856,6 +936,7 @@
       blurLevel: 100,
       darken: true,
       bgRate: 'auto',
+      frameScale: 100,
       mainWidth: 90,
       minMargin: 0,
       textMargin: 0.4,
@@ -910,7 +991,7 @@
     });
     if (hadRawLines && migrated.length === 0) migrated = def.lines;
     o.lines = migrated;
-    var ranges = [['blurLevel', 0, 200], ['mainWidth', 50, 100], ['minMargin', 0, 10], ['textMargin', 0, 3], ['radius', 0, 10], ['shadow', 0, 20], ['quality', 60, 100]];
+    var ranges = [['blurLevel', 0, 200], ['frameScale', 0, 200], ['mainWidth', 50, 100], ['minMargin', 0, 10], ['textMargin', 0, 3], ['radius', 0, 10], ['shadow', 0, 20], ['quality', 60, 100]];
     ranges.forEach(function (r) {
       var v = Number(o[r[0]]);
       if (!isFinite(v)) v = def[r[0]];
@@ -935,6 +1016,8 @@
     options: loadOptions(),
     photos: [],
     activeId: null,
+    globalFields: {},
+    infoScope: 'global',
     tab: 'layout',
     adding: false,
     saving: false,
@@ -958,6 +1041,7 @@
   var errorTimer = 0;
   var addSeq = 0;
   var overrideInputs = [];
+  var deleteSelected = {};
 
   function cacheEls() {
     els.errorBanner = $('#errorBanner');
@@ -969,17 +1053,34 @@
     els.previewDim = $('#previewDim');
     els.stripSection = $('#stripSection');
     els.strip = $('#strip');
+    els.stripCount = $('#stripCount');
+    els.btnDeletePhotos = $('#btnDeletePhotos');
     els.editor = $('#editor');
     els.lineList = $('#lineList');
     els.addLineRow = $('#addLineRow');
     els.brandChips = $('#brandChips');
+    els.segInfoScope = $('#segInfoScope');
+    els.infoScopeHint = $('#infoScopeHint');
     els.fileInput = $('#fileInput');
     els.btnAdd = $('#btnAdd');
     els.btnSave = $('#btnSave');
     els.btnPickEmpty = $('#btnPickEmpty');
     els.btnResetOptions = $('#btnResetOptions');
     els.btnClearOverrides = $('#btnClearOverrides');
+    els.btnApplyInfoToAll = $('#btnApplyInfoToAll');
     els.overrideGrid = $('#overrideGrid');
+    els.deleteModal = $('#deleteModal');
+    els.deleteBackdrop = $('#deleteBackdrop');
+    els.deleteGrid = $('#deleteGrid');
+    els.deleteSelectedCount = $('#deleteSelectedCount');
+    els.btnDeleteSelected = $('#btnDeleteSelected');
+    els.btnDeleteCancel = $('#btnDeleteCancel');
+    els.btnSelectAll = $('#btnSelectAll');
+    els.confirmModal = $('#confirmModal');
+    els.confirmBackdrop = $('#confirmBackdrop');
+    els.confirmText = $('#confirmText');
+    els.btnConfirmCancel = $('#btnConfirmCancel');
+    els.btnConfirmDelete = $('#btnConfirmDelete');
     els.toast = $('#toast');
     els.sync = $('#inpSignature');
     overrideInputs = Array.prototype.slice.call(document.querySelectorAll('#overrideGrid [data-key]'));
@@ -1010,7 +1111,7 @@
   }
 
   function mergedFields(photo, options) {
-    var f = Object.assign({}, photo.fields, photo.overrides || {});
+    var f = Object.assign({}, photo.fields, state.globalFields || {}, photo.overrides || {});
     f.PersonalSign = (options || state.options).signature || '';
     return f;
   }
@@ -1089,15 +1190,32 @@
     schedulePreview(10);
   }
 
-  function removePhoto(id) {
-    if (state.saving) { showToast('正在保存，请稍候'); return; }
-    var idx = -1;
-    for (var i = 0; i < state.photos.length; i++) if (state.photos[i].id === id) { idx = i; break; }
-    if (idx < 0) return;
-    var wasActive = state.activeId === id;
-    state.photos.splice(idx, 1);
-    if (wasActive) {
-      state.activeId = state.photos.length ? state.photos[Math.min(idx, state.photos.length - 1)].id : null;
+  function removePhotos(ids) {
+    if (state.saving || state.adding) { showToast('正在处理，请稍候'); return 0; }
+    if (!ids || !ids.length) return 0;
+    var idSet = {};
+    ids.forEach(function (id) { idSet[id] = true; });
+    var oldActiveIndex = -1;
+    for (var i = 0; i < state.photos.length; i++) {
+      if (state.photos[i].id === state.activeId) { oldActiveIndex = i; break; }
+    }
+    var activeRemoved = !!idSet[state.activeId];
+    var kept = [];
+    var removed = 0;
+    state.photos.forEach(function (p) {
+      if (idSet[p.id]) removed++;
+      else kept.push(p);
+    });
+    if (!removed) return 0;
+    state.photos = kept;
+    if (!kept.length) {
+      state.activeId = null;
+      state.globalFields = {};
+      state.infoScope = 'global';
+      closeCache();
+    } else if (activeRemoved || oldActiveIndex < 0) {
+      var nextIndex = Math.min(Math.max(oldActiveIndex, 0), kept.length - 1);
+      state.activeId = kept[nextIndex].id;
       closeCache();
     }
     updateVisibility();
@@ -1105,6 +1223,133 @@
     syncOverrideInputs();
     updateBottomBar();
     if (state.activeId) schedulePreview(10);
+    return removed;
+  }
+
+  /* ================= 删除照片面板 ================= */
+  function selectedDeleteIds() {
+    var ids = [];
+    for (var id in deleteSelected) {
+      if (!Object.prototype.hasOwnProperty.call(deleteSelected, id)) continue;
+      for (var i = 0; i < state.photos.length; i++) {
+        if (state.photos[i].id === id) { ids.push(id); break; }
+      }
+    }
+    return ids;
+  }
+
+  function renderDeleteGrid() {
+    if (!els.deleteGrid) return;
+    els.deleteGrid.innerHTML = '';
+    state.photos.forEach(function (p) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'delete-item';
+      btn.dataset.id = p.id;
+      btn.setAttribute('aria-label', '选择照片 ' + p.name);
+      btn.setAttribute('aria-pressed', 'false');
+      var img = document.createElement('img');
+      img.alt = p.name;
+      if (p.thumbUrl) img.src = p.thumbUrl;
+      btn.appendChild(img);
+      if (!p.thumbUrl) {
+        var fail = document.createElement('span');
+        fail.className = 'delete-fail';
+        fail.textContent = '无法解码';
+        btn.appendChild(fail);
+      }
+      var name = document.createElement('span');
+      name.className = 'delete-name';
+      name.textContent = p.name;
+      btn.appendChild(name);
+      var check = document.createElement('span');
+      check.className = 'delete-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.textContent = '✓';
+      btn.appendChild(check);
+      btn.addEventListener('click', function () { toggleDeleteSelection(p.id); });
+      els.deleteGrid.appendChild(btn);
+    });
+    updateDeleteSelectionUI();
+  }
+
+  function updateDeleteSelectionUI() {
+    var ids = selectedDeleteIds();
+    var n = ids.length;
+    var total = state.photos.length;
+    if (els.deleteSelectedCount) els.deleteSelectedCount.textContent = '已选 ' + n + ' 张';
+    if (els.btnDeleteSelected) els.btnDeleteSelected.disabled = n === 0;
+    if (els.btnSelectAll) els.btnSelectAll.textContent = (n > 0 && n === total) ? '取消全选' : '全选';
+    if (els.deleteGrid) {
+      Array.prototype.forEach.call(els.deleteGrid.querySelectorAll('.delete-item'), function (el) {
+        var on = !!deleteSelected[el.dataset.id];
+        el.classList.toggle('selected', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function toggleDeleteSelection(id) {
+    if (deleteSelected[id]) delete deleteSelected[id];
+    else deleteSelected[id] = true;
+    updateDeleteSelectionUI();
+  }
+
+  function toggleSelectAllDelete() {
+    var total = state.photos.length;
+    var selected = selectedDeleteIds().length;
+    deleteSelected = {};
+    if (selected !== total) {
+      state.photos.forEach(function (p) { deleteSelected[p.id] = true; });
+    }
+    updateDeleteSelectionUI();
+  }
+
+  function openDeleteSheet() {
+    if (state.saving || state.adding) { showToast('正在处理，请稍候'); return; }
+    if (!state.photos.length) return;
+    deleteSelected = {};
+    renderDeleteGrid();
+    if (els.confirmModal) els.confirmModal.hidden = true;
+    if (els.deleteModal) els.deleteModal.hidden = false;
+    document.body.classList.add('modal-open');
+    try { if (els.btnDeleteCancel) els.btnDeleteCancel.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function closeConfirmDialog() {
+    if (els.confirmModal) els.confirmModal.hidden = true;
+  }
+
+  function closeDeleteSheet() {
+    if (els.deleteModal) els.deleteModal.hidden = true;
+    closeConfirmDialog();
+    deleteSelected = {};
+    document.body.classList.remove('modal-open');
+    if (els.btnDeletePhotos && state.photos.length) {
+      try { els.btnDeletePhotos.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  function openConfirmDelete() {
+    if (state.saving || state.adding) { showToast('正在处理，请稍候'); return; }
+    var ids = selectedDeleteIds();
+    if (!ids.length) { showToast('请先选择要删除的照片'); return; }
+    if (els.confirmText) {
+      els.confirmText.textContent = '将移除选中的 ' + ids.length + ' 张照片。只从当前编辑列表移除，不会删除相册里的原图。';
+    }
+    if (els.btnConfirmDelete) els.btnConfirmDelete.textContent = '删除 ' + ids.length + ' 张';
+    if (els.confirmModal) els.confirmModal.hidden = false;
+    try { if (els.btnConfirmCancel) els.btnConfirmCancel.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function confirmDeleteSelected() {
+    if (state.saving || state.adding) { showToast('正在处理，请稍候'); return; }
+    var ids = selectedDeleteIds();
+    if (!ids.length) { closeConfirmDialog(); return; }
+    var removed = removePhotos(ids);
+    deleteSelected = {};
+    closeDeleteSheet();
+    if (removed) showToast('已移除 ' + removed + ' 张照片（仅从列表移除，相册原图未删除）', 3200);
   }
 
   /* ================= 界面渲染 ================= */
@@ -1133,33 +1378,94 @@
         fail.textContent = '无法解码';
         el.appendChild(fail);
       }
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'thumb-del';
-      del.setAttribute('aria-label', '移除这张照片');
-      del.textContent = '×';
-      del.addEventListener('click', function (ev) { ev.stopPropagation(); removePhoto(p.id); });
-      el.appendChild(del);
       el.addEventListener('click', function () { selectPhoto(p.id); });
       els.strip.appendChild(el);
     });
     var activeEl = els.strip.querySelector('.thumb.active');
-    if (activeEl && els.stripSection) {
-      var left = activeEl.offsetLeft - els.stripSection.clientWidth / 2 + activeEl.clientWidth / 2;
-      try { els.stripSection.scrollTo({ left: Math.max(0, left), behavior: 'smooth' }); } catch (e) {}
+    if (activeEl && els.strip) {
+      var left = activeEl.offsetLeft - els.strip.clientWidth / 2 + activeEl.clientWidth / 2;
+      try { els.strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' }); } catch (e) {}
     }
   }
 
   function syncOverrideInputs() {
     var p = getActivePhoto();
+    var globalMode = state.infoScope === 'global';
     overrideInputs.forEach(function (inp) {
       var key = inp.dataset.key;
+      var target = globalMode ? state.globalFields : (p ? p.overrides : null);
       inp.disabled = !p;
-      inp.value = p ? (p.overrides[key] || '') : '';
-      inp.placeholder = p ? (p.fields[key] || '—') : '';
+      inp.value = target ? (target[key] || '') : '';
+      if (globalMode) {
+        inp.placeholder = '自动';
+      } else if (p) {
+        var inherited = trimStr(state.globalFields[key]) || trimStr(p.fields[key]);
+        inp.placeholder = inherited || '—';
+      } else {
+        inp.placeholder = '';
+      }
     });
     updateBrandChips();
     updateLinePreviews();
+    syncInfoScopeUI();
+  }
+
+  function syncInfoScopeUI() {
+    if (els.segInfoScope) {
+      Array.prototype.forEach.call(els.segInfoScope.querySelectorAll('button[data-v]'), function (b) {
+        b.classList.toggle('active', b.dataset.v === state.infoScope);
+      });
+    }
+    var n = state.photos.length;
+    var p = getActivePhoto();
+    if (els.infoScopeHint) {
+      if (state.infoScope === 'global') {
+        els.infoScopeHint.textContent = '应用到当前这一批的 ' + n + ' 张照片；留空的字段继续用各照片 EXIF。只对本次打开有效，单张单独设置会优先。';
+      } else {
+        els.infoScopeHint.textContent = '只修改当前照片；留空继承「全部照片」或这张照片的 EXIF。有单张值时可优先。';
+      }
+    }
+    if (els.btnClearOverrides) {
+      var target = state.infoScope === 'global' ? state.globalFields : (p ? p.overrides : null);
+      els.btnClearOverrides.textContent = state.infoScope === 'global' ? '清空全部照片的手动参数' : '清空当前照片的手动参数';
+      els.btnClearOverrides.disabled = !p || !target || !Object.keys(target).length;
+    }
+    if (els.btnApplyInfoToAll) {
+      els.btnApplyInfoToAll.hidden = n < 2;
+      els.btnApplyInfoToAll.textContent = '用当前照片的信息应用到全部' + (n >= 2 ? '（' + n + ' 张）' : '');
+      els.btnApplyInfoToAll.disabled = !p;
+    }
+  }
+
+  function setInfoScope(scope) {
+    if (scope !== 'global' && scope !== 'photo') return;
+    state.infoScope = scope;
+    syncOverrideInputs();
+  }
+
+  function applyCurrentInfoToAll() {
+    var p = getActivePhoto();
+    if (!p) { showToast('先添加并选中一张照片'); return; }
+    var effective = mergedFields(p, state.options);
+    var next = {};
+    var count = 0;
+    FIELD_KEYS.forEach(function (key) {
+      var v = trimStr(effective[key]);
+      if (v) { next[key] = v; count++; }
+    });
+    if (!count) { showToast('当前照片没有可用的信息'); return; }
+    state.globalFields = next;
+    state.infoScope = 'global';
+    syncOverrideInputs();
+    schedulePreview(10);
+    showToast('已把当前照片的信息应用到全部 ' + state.photos.length + ' 张照片');
+  }
+
+  function updateStripHeader() {
+    if (els.stripCount) els.stripCount.textContent = String(state.photos.length);
+    if (els.btnDeletePhotos) {
+      els.btnDeletePhotos.disabled = !state.photos.length || state.adding || state.saving;
+    }
   }
 
   function updateBottomBar() {
@@ -1174,6 +1480,7 @@
     } else {
       els.btnSave.textContent = '保存到相册';
     }
+    updateStripHeader();
   }
 
   function setPreviewBusy(on) {
@@ -1580,16 +1887,23 @@
       btn.addEventListener('click', function () {
         var p = getActivePhoto();
         if (!p) { showToast('先添加并选中一张照片'); return; }
-        var mergedNow = mergedFields(p, state.options);
-        var active = logoKeyForMake(mergedNow.Make, mergedNow.Model) === brand.key;
-        var currentOverride = (p.overrides.Make || '').trim();
+        var globalMode = state.infoScope === 'global';
+        var target = globalMode ? state.globalFields : p.overrides;
+        var currentOverride = trimStr(target.Make);
         var overrideIsBrand = currentOverride && logoKeyForMake(currentOverride, '') === brand.key;
-        if (overrideIsBrand || (active && currentOverride && currentOverride.toLowerCase() === brand.name.toLowerCase())) {
-          delete p.overrides.Make;
-          showToast('已恢复自动识别品牌');
+        if (overrideIsBrand) {
+          delete target.Make;
+          showToast(globalMode ? '已清除全部照片的品牌覆盖' : '已恢复当前照片的自动品牌');
         } else {
-          p.overrides.Make = brand.name;
-          showToast('已套用 ' + brand.label + ' Logo');
+          if (!globalMode && !currentOverride) {
+            var mergedNow = mergedFields(p, state.options);
+            if (logoKeyForMake(mergedNow.Make, mergedNow.Model) === brand.key) {
+              showToast('当前照片已经是 ' + brand.label + '，无需单独覆盖');
+              return;
+            }
+          }
+          target.Make = brand.name;
+          showToast(globalMode ? ('已为全部照片套用 ' + brand.label + ' Logo') : ('已为当前照片套用 ' + brand.label + ' Logo'));
         }
         syncOverrideInputs();
         schedulePreview(10);
@@ -1603,7 +1917,10 @@
     if (!els.brandChips) return;
     var p = getActivePhoto();
     var activeKey = null;
-    if (p) {
+    if (state.infoScope === 'global') {
+      var g = state.globalFields || {};
+      if (trimStr(g.Make)) activeKey = logoKeyForMake(trimStr(g.Make), trimStr(g.Model));
+    } else if (p) {
       var merged = mergedFields(p, state.options);
       activeKey = logoKeyForMake(merged.Make, merged.Model);
     }
@@ -1614,7 +1931,7 @@
 
   /* ================= 选项控件 ================= */
   var RANGE_KEYS = {
-    inpBlurLevel: 'blurLevel', inpMainWidth: 'mainWidth', inpMinMargin: 'minMargin',
+    inpBlurLevel: 'blurLevel', inpFrameScale: 'frameScale', inpMainWidth: 'mainWidth', inpMinMargin: 'minMargin',
     inpTextMargin: 'textMargin', inpRadius: 'radius', inpShadow: 'shadow', inpQuality: 'quality'
   };
   var CHECK_KEYS = { inpDarken: 'darken', inpRadiusOn: 'radiusOn', inpShadowOn: 'shadowOn', inpLandscape: 'landscape' };
@@ -1637,6 +1954,7 @@
     show('#rowRadius', !!o.radiusOn);
     show('#rowShadow', !!o.shadowOn);
     show('#rowQuality', o.format === 'jpeg');
+    show('#rowFrameScale', o.bgRate === 'auto');
   }
 
   function setSegActive(segId, value) {
@@ -1684,7 +2002,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('active', b.dataset.tab === tab);
     });
-    ['layout', 'text', 'output'].forEach(function (t) {
+    ['layout', 'text', 'info', 'output'].forEach(function (t) {
       var p = $('#panel-' + t);
       if (p) p.hidden = t !== tab;
     });
@@ -1693,6 +2011,9 @@
         autoGrowAllTemplateInputs();
         updateLinePreviews();
       }, 0);
+    }
+    if (tab === 'info') {
+      setTimeout(function () { syncOverrideInputs(); }, 0);
     }
   }
 
@@ -1779,23 +2100,43 @@
         if (!p) return;
         var key = inp.dataset.key;
         var v = inp.value.trim();
-        if (v) p.overrides[key] = v; else delete p.overrides[key];
+        if (state.infoScope === 'global') {
+          if (v) state.globalFields[key] = v; else delete state.globalFields[key];
+        } else {
+          if (v) p.overrides[key] = v; else delete p.overrides[key];
+        }
         if (key === 'Make') updateBrandChips();
+        syncInfoScopeUI();
         schedulePreview();
       });
     });
 
+    if (els.btnApplyInfoToAll) els.btnApplyInfoToAll.addEventListener('click', applyCurrentInfoToAll);
+
     if (els.btnClearOverrides) els.btnClearOverrides.addEventListener('click', function () {
       var p = getActivePhoto();
       if (!p) return;
-      p.overrides = {};
+      if (state.infoScope === 'global') {
+        state.globalFields = {};
+        showToast('已清空全部照片的手动参数（单张单独设置仍保留）');
+      } else {
+        p.overrides = {};
+        showToast('已清空当前照片的手动参数');
+      }
       syncOverrideInputs();
       schedulePreview(10);
-      showToast('已清空当前照片的手动参数');
+    });
+
+    if (els.segInfoScope) els.segInfoScope.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-v]');
+      if (!btn) return;
+      setInfoScope(btn.dataset.v);
     });
 
     if (els.btnResetOptions) els.btnResetOptions.addEventListener('click', function () {
       state.options = defaultOptions();
+      state.globalFields = {};
+      state.infoScope = 'global';
       syncControls();
       renderLineList();
       syncOverrideInputs();
@@ -1815,6 +2156,21 @@
     });
 
     if (els.btnSave) els.btnSave.addEventListener('click', function () { saveAll(); });
+
+    if (els.btnDeletePhotos) els.btnDeletePhotos.addEventListener('click', openDeleteSheet);
+    if (els.btnDeleteCancel) els.btnDeleteCancel.addEventListener('click', closeDeleteSheet);
+    if (els.deleteBackdrop) els.deleteBackdrop.addEventListener('click', closeDeleteSheet);
+    if (els.btnSelectAll) els.btnSelectAll.addEventListener('click', toggleSelectAllDelete);
+    if (els.btnDeleteSelected) els.btnDeleteSelected.addEventListener('click', openConfirmDelete);
+    if (els.btnConfirmCancel) els.btnConfirmCancel.addEventListener('click', closeConfirmDialog);
+    if (els.confirmBackdrop) els.confirmBackdrop.addEventListener('click', closeConfirmDialog);
+    if (els.btnConfirmDelete) els.btnConfirmDelete.addEventListener('click', confirmDeleteSelected);
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      if (els.confirmModal && !els.confirmModal.hidden) { closeConfirmDialog(); return; }
+      if (els.deleteModal && !els.deleteModal.hidden) closeDeleteSheet();
+    });
   }
 
   /* ================= 启动 ================= */
@@ -1843,6 +2199,8 @@
       state: state,
       addFiles: addFiles,
       getActivePhoto: getActivePhoto,
+      removePhotos: removePhotos,
+      applyCurrentInfoToAll: applyCurrentInfoToAll,
       renderPreviewNow: renderPreviewNow,
       exportActive: async function (cap) { return exportPhoto(getActivePhoto(), cap); },
       exportPhoto: exportPhoto,
