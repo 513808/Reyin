@@ -1,12 +1,16 @@
 package com.dsh.reyin;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -23,6 +27,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 /**
@@ -31,12 +37,14 @@ import java.io.OutputStream;
  * 一个极简的 WebView 外壳：
  *  - 页面、渲染引擎、EXIF 库全部打包在 assets/index.html（无网络请求）
  *  - 选图：系统文件选择器（SAF），无需存储权限
- *  - 保存：分块通过 JS 桥写入 MediaStore 的 Pictures/Reyin
+ *  - 保存：分块通过 JS 桥写入 Pictures/Reyin；Android 10+ 走 MediaStore，
+ *          Android 8/9 需要首次授权后直接写公共图片目录
  */
 public class MainActivity extends Activity {
 
     private static final String TAG = "Reyin";
     private static final int REQ_FILES = 1001;
+    private static final int REQ_STORAGE = 1002;
     private static final String ALBUM_DIR = "Reyin";
 
     private WebView webView;
@@ -44,7 +52,9 @@ public class MainActivity extends Activity {
 
     private OutputStream saveStream;
     private Uri saveUri;
+    private File saveFile;
     private String saveName;
+    private String saveMime;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -154,6 +164,29 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_STORAGE) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            notifyStoragePermission(granted);
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private void notifyStoragePermission(final boolean granted) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) return;
+                String script = "window.__reyinStoragePermission && window.__reyinStoragePermission("
+                        + (granted ? "true" : "false") + ")";
+                webView.evaluateJavascript(script, null);
+            }
+        });
+    }
+
+    @Override
     protected void onDestroy() {
         cancelSaveInternal();
         if (webView != null) {
@@ -182,7 +215,31 @@ public class MainActivity extends Activity {
             }
             saveUri = null;
         }
+        if (saveFile != null) {
+            try {
+                //noinspection ResultOfMethodCallIgnored
+                saveFile.delete();
+            } catch (Exception ignored) {
+            }
+            saveFile = null;
+        }
         saveName = null;
+        saveMime = null;
+    }
+
+    private static String sanitizeFileName(String name) {
+        String n = name == null ? "" : name;
+        n = n.replace('/', '_').replace('\\', '_').replace('\0', '_').trim();
+        if (n.length() == 0 || ".".equals(n) || "..".equals(n)) n = "photo.jpg";
+        return n;
+    }
+
+    private static String appendSuffix(String name, int suffix) {
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            return name.substring(0, dot) + " (" + suffix + ")" + name.substring(dot);
+        }
+        return name + " (" + suffix + ")";
     }
 
     /** JS 桥：所有方法在 JavaBridge 线程执行。 */
@@ -195,34 +252,92 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1";
+            return "2";
+        }
+
+        @JavascriptInterface
+        public boolean needsStoragePermission() {
+            return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                    && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestStoragePermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            == PackageManager.PERMISSION_GRANTED) {
+                        notifyStoragePermission(true);
+                        return;
+                    }
+                    requestPermissions(
+                            new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                            REQ_STORAGE);
+                }
+            });
         }
 
         @JavascriptInterface
         public boolean beginSave(String name, String mime) {
             cancelSaveInternal();
             try {
-                ContentResolver cr = getContentResolver();
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
-                v.put(MediaStore.Images.Media.MIME_TYPE, mime);
-                v.put(MediaStore.Images.Media.RELATIVE_PATH,
-                        Environment.DIRECTORY_PICTURES + "/" + ALBUM_DIR);
-                v.put(MediaStore.Images.Media.IS_PENDING, 1);
-                Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) {
-                    Log.e(TAG, "MediaStore insert returned null");
+                String safeName = sanitizeFileName(name);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver cr = getContentResolver();
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                    v.put(MediaStore.Images.Media.MIME_TYPE, mime);
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH,
+                            Environment.DIRECTORY_PICTURES + "/" + ALBUM_DIR);
+                    v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                    Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) {
+                        Log.e(TAG, "MediaStore insert returned null");
+                        return false;
+                    }
+                    saveUri = uri;
+                    saveName = safeName;
+                    saveMime = mime;
+                    OutputStream os = cr.openOutputStream(uri, "w");
+                    if (os == null) {
+                        Log.e(TAG, "openOutputStream returned null");
+                        cancelSaveInternal();
+                        return false;
+                    }
+                    saveStream = os;
+                    return true;
+                }
+
+                if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    Log.e(TAG, "storage permission not granted");
                     return false;
                 }
-                OutputStream os = cr.openOutputStream(uri, "w");
-                if (os == null) {
-                    cr.delete(uri, null, null);
-                    Log.e(TAG, "openOutputStream returned null");
+                File dir = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        ALBUM_DIR);
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Log.e(TAG, "cannot create album directory");
                     return false;
                 }
-                saveUri = uri;
+                File file = new File(dir, safeName);
+                int suffix = 2;
+                while (file.exists()) {
+                    file = new File(dir, appendSuffix(safeName, suffix));
+                    suffix++;
+                }
+                if (!file.createNewFile()) {
+                    Log.e(TAG, "cannot create output file");
+                    return false;
+                }
+                saveFile = file;
+                OutputStream os = new FileOutputStream(file);
                 saveStream = os;
-                saveName = name;
+                saveName = file.getName();
+                saveMime = mime;
                 return true;
             } catch (Exception e) {
                 Log.e(TAG, "beginSave failed", e);
@@ -247,17 +362,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String endSave() {
             try {
-                if (saveStream == null || saveUri == null) return null;
+                if (saveStream == null) return null;
                 saveStream.flush();
                 saveStream.close();
                 saveStream = null;
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Images.Media.IS_PENDING, 0);
-                getContentResolver().update(saveUri, v, null, null);
-                String path = "Pictures/" + ALBUM_DIR + "/" + saveName;
-                saveUri = null;
-                saveName = null;
-                return path;
+                if (saveUri != null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(saveUri, v, null, null);
+                    String path = "Pictures/" + ALBUM_DIR + "/" + saveName;
+                    saveUri = null;
+                    saveName = null;
+                    saveMime = null;
+                    return path;
+                }
+                if (saveFile != null) {
+                    final File file = saveFile;
+                    final String mime = saveMime;
+                    try {
+                        MediaScannerConnection.scanFile(
+                                MainActivity.this,
+                                new String[]{file.getAbsolutePath()},
+                                mime == null ? null : new String[]{mime},
+                                null);
+                    } catch (Exception scanError) {
+                        Log.w(TAG, "media scan failed", scanError);
+                    }
+                    String path = "Pictures/" + ALBUM_DIR + "/" + file.getName();
+                    saveFile = null;
+                    saveName = null;
+                    saveMime = null;
+                    return path;
+                }
+                return null;
             } catch (Exception e) {
                 Log.e(TAG, "endSave failed", e);
                 cancelSaveInternal();

@@ -253,7 +253,7 @@
             <input id="inpQuality" type="range" min="60" max="100" step="1">
             <output data-out="inpQuality">100</output>
           </div>
-          <p class="hint">输出尺寸指生成图片较长边的上限，原图不会被改动；「原始尺寸」超过约 4800 万像素时会自动等比缩小。</p>
+          <p class="hint">输出尺寸指生成图片较长边的上限，原图不会被改动；选择「原始尺寸」时按完整尺寸输出，不再自动缩小（超过约 1 亿像素会提示内存风险）。</p>
         </div>
         <div class="section">
           <h2>重置</h2>
@@ -261,7 +261,7 @@
         </div>
         <div class="section about">
           <h2>关于</h2>
-          <p><strong>Reyin 1.0.3</strong> · 照片印框</p>
+          <p><strong>Reyin 1.0.4</strong> · 照片印框</p>
         </div>
       </div>
     </section>
@@ -311,6 +311,21 @@
 <input id="fileInput" type="file" accept="image/*" multiple hidden>
 <div id="toast" class="toast" hidden></div>
 
+<script>
+// 兼容 Android 8 自带的较旧 WebView（Chrome 73 之前没有 Object.fromEntries）
+if (typeof Object.fromEntries !== 'function') {
+  Object.fromEntries = function (entries) {
+    var out = {};
+    if (!entries) return out;
+    var list = Array.from ? Array.from(entries) : entries;
+    for (var i = 0; i < list.length; i++) {
+      var pair = list[i];
+      if (pair && pair.length >= 2) out[pair[0]] = pair[1];
+    }
+    return out;
+  };
+}
+</script>
 <script src="vendor/exifr.umd.js"></script>
 <script src="logos.js"></script>
 <script src="app.js"></script>

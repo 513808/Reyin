@@ -1,12 +1,11 @@
-/* Reyin 1.0.3 — 离线照片印框 */
+/* Reyin 1.0.4 — 离线照片印框 */
 (function () {
   'use strict';
 
-  var VERSION = '1.0.3';
+  var VERSION = '1.0.4';
   var STORAGE_KEY = 'reyin.options.v1';
   var PREVIEW_MAX = 1200;
-  // 「原始尺寸」超过该像素数时会自动等比缩小，避免 WebView 内存不足
-  var ORIGINAL_PIXEL_LIMIT = 48000000;
+  // 浏览器 canvas 的兜底保护：超过此像素数时报错，不做自动缩小
   var HARD_PIXEL_LIMIT = 100000000;
   var CHUNK_SIZE = 384 * 1024;
   var BRAND_KEYS = ['hasselblad', 'fujifilm', 'panasonic', 'olympus', 'pentax', 'nikon', 'canon', 'leica', 'ricoh', 'sigma', 'sony'];
@@ -645,22 +644,10 @@
     return { layout: scaled, outW: scaled.bgW, outH: scaled.bgH, fullW: full.bgW, fullH: full.bgH, scale: k };
   }
 
-  // 决定本次输出的长边上限：
-  //   - 选了 4096 / 3072 / 2048 → 原样使用
-  //   - 选了「原始尺寸」但输出超过约 4800 万像素 → 自动等比缩到安全范围
+  // 决定本次输出的长边上限：选了 4096 / 3072 / 2048 → 原样使用；
+  // 选了「原始尺寸」→ 不设长边上限，严格按完整尺寸输出。
   function resolveOutputCap(srcW, srcH, fields, options, requestedCap) {
-    if (requestedCap > 0) return { cap: requestedCap, autoCapped: false };
-    var full = planRender(srcW, srcH, fields, options, 0);
-    var area = full.outW * full.outH;
-    if (area <= ORIGINAL_PIXEL_LIMIT) return { cap: 0, autoCapped: false };
-    var k = Math.sqrt(ORIGINAL_PIXEL_LIMIT / area) * 0.995;
-    var cap = Math.max(1, Math.floor(Math.max(full.outW, full.outH) * k));
-    for (var i = 0; i < 4; i++) {
-      var p = planRender(srcW, srcH, fields, options, cap);
-      if (p.outW * p.outH <= ORIGINAL_PIXEL_LIMIT) return { cap: cap, autoCapped: true };
-      cap = Math.max(1, Math.floor(cap * 0.99));
-    }
-    return { cap: cap, autoCapped: true };
+    return { cap: requestedCap > 0 ? requestedCap : 0, autoCapped: false };
   }
 
   /* ================= 绘制 ================= */
@@ -1388,7 +1375,31 @@
     }
   }
 
-  function syncOverrideInputs() {
+  function hasFields(obj) {
+    return !!(obj && Object.keys(obj).length);
+  }
+
+  function countPerPhotoOverrides() {
+    var count = 0;
+    for (var i = 0; i < state.photos.length; i++) {
+      if (hasFields(state.photos[i].overrides)) count++;
+    }
+    return count;
+  }
+
+  function setTextIfChanged(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function updateInfoActionState() {
+    var p = getActivePhoto();
+    var target = state.infoScope === 'global' ? state.globalFields : (p ? p.overrides : null);
+    if (!els.btnClearOverrides) return;
+    var disabled = !p || !target || !Object.keys(target).length;
+    if (els.btnClearOverrides.disabled !== disabled) els.btnClearOverrides.disabled = disabled;
+  }
+
+  function syncOverrideInputs(skipLinePreviews) {
     var p = getActivePhoto();
     var globalMode = state.infoScope === 'global';
     overrideInputs.forEach(function (inp) {
@@ -1406,7 +1417,7 @@
       }
     });
     updateBrandChips();
-    updateLinePreviews();
+    if (!skipLinePreviews) updateLinePreviews();
     syncInfoScopeUI();
   }
 
@@ -1419,28 +1430,41 @@
     var n = state.photos.length;
     var p = getActivePhoto();
     if (els.infoScopeHint) {
+      var hint = '';
       if (state.infoScope === 'global') {
-        els.infoScopeHint.textContent = '应用到当前这一批的 ' + n + ' 张照片；留空的字段继续用各照片 EXIF。只对本次打开有效，单张单独设置会优先。';
+        var overrideCount = countPerPhotoOverrides();
+        hint = '应用到当前这一批的 ' + n + ' 张照片；留空的字段继续用各照片 EXIF。只对本次打开有效';
+        if (overrideCount > 0) {
+          hint += '；另有 ' + overrideCount + ' 张照片设置了单张覆盖，仍优先。';
+        } else {
+          hint += '，单张单独设置会优先。';
+        }
       } else {
-        els.infoScopeHint.textContent = '只修改当前照片；留空继承「全部照片」或这张照片的 EXIF。有单张值时可优先。';
+        hint = '只修改当前照片；留空继承「全部照片」或这张照片的 EXIF。有单张值时可优先。';
       }
+      setTextIfChanged(els.infoScopeHint, hint);
     }
     if (els.btnClearOverrides) {
-      var target = state.infoScope === 'global' ? state.globalFields : (p ? p.overrides : null);
-      els.btnClearOverrides.textContent = state.infoScope === 'global' ? '清空全部照片的手动参数' : '清空当前照片的手动参数';
-      els.btnClearOverrides.disabled = !p || !target || !Object.keys(target).length;
+      setTextIfChanged(els.btnClearOverrides,
+        state.infoScope === 'global' ? '清空全部照片的手动参数' : '清空当前照片的手动参数');
+      updateInfoActionState();
     }
     if (els.btnApplyInfoToAll) {
-      els.btnApplyInfoToAll.hidden = n < 2;
-      els.btnApplyInfoToAll.textContent = '用当前照片的信息应用到全部' + (n >= 2 ? '（' + n + ' 张）' : '');
-      els.btnApplyInfoToAll.disabled = !p;
+      var hidden = n < 2;
+      if (els.btnApplyInfoToAll.hidden !== hidden) els.btnApplyInfoToAll.hidden = hidden;
+      setTextIfChanged(els.btnApplyInfoToAll,
+        '用当前照片的信息应用到全部' + (n >= 2 ? '（' + n + ' 张）' : ''));
+      var disabled = !p;
+      if (els.btnApplyInfoToAll.disabled !== disabled) els.btnApplyInfoToAll.disabled = disabled;
     }
   }
 
   function setInfoScope(scope) {
     if (scope !== 'global' && scope !== 'photo') return;
     state.infoScope = scope;
-    syncOverrideInputs();
+    // 切换范围只改变正在编辑的字段，不改变当前照片的有效信息；
+    // 文字内容块的即时预览可以省掉，等下一次预览渲染统一更新。
+    syncOverrideInputs(true);
   }
 
   function applyCurrentInfoToAll() {
@@ -1458,7 +1482,9 @@
     state.infoScope = 'global';
     syncOverrideInputs();
     schedulePreview(10);
-    showToast('已把当前照片的信息应用到全部 ' + state.photos.length + ' 张照片');
+    var remaining = countPerPhotoOverrides();
+    showToast('已把当前照片的信息应用到全部 ' + state.photos.length + ' 张照片'
+      + (remaining > 0 ? '；' + remaining + ' 张单张覆盖仍优先' : ''));
   }
 
   function updateStripHeader() {
@@ -1524,7 +1550,7 @@
       pctx.clearRect(0, 0, canvas.width, canvas.height);
       pctx.drawImage(off, 0, 0);
       els.previewName.textContent = photo.name + ' · ' + photo.width + '×' + photo.height;
-      els.previewDim.textContent = '输出 ' + outPlan.outW + ' × ' + outPlan.outH + (capInfo.autoCapped ? ' · 已限缩' : '');
+      els.previewDim.textContent = '输出 ' + outPlan.outW + ' × ' + outPlan.outH;
       clearError();
       if (photo.decodeError) photo.decodeError = false;
     } catch (e) {
@@ -1608,6 +1634,40 @@
     return { path: 'download', fileName: fileName };
   }
 
+  var storagePermissionWait = null;
+
+  // Android 8/9 第一次保存时向原生层申请一次存储权限；Android 10+ 不会走到这里。
+  function ensureStoragePermission() {
+    var bridge = window.ReyinAndroid;
+    if (!bridge || typeof bridge.needsStoragePermission !== 'function') {
+      return Promise.resolve(true);
+    }
+    var needed = false;
+    try { needed = !!bridge.needsStoragePermission(); } catch (e) { return Promise.resolve(true); }
+    if (!needed) return Promise.resolve(true);
+    if (storagePermissionWait) return storagePermissionWait;
+    storagePermissionWait = new Promise(function (resolve) {
+      var settled = false;
+      var timer = 0;
+      function finish(granted) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { delete window.__reyinStoragePermission; } catch (e) { window.__reyinStoragePermission = null; }
+        storagePermissionWait = null;
+        resolve(!!granted);
+      }
+      timer = setTimeout(function () { finish(false); }, 300000);
+      window.__reyinStoragePermission = function (granted) { finish(!!granted); };
+      try {
+        bridge.requestStoragePermission();
+      } catch (e) {
+        finish(false);
+      }
+    });
+    return storagePermissionWait;
+  }
+
   async function exportPhoto(photo, capOverride) {
     if (!photo) throw new Error('没有可导出的照片');
     var options = state.options;
@@ -1656,6 +1716,12 @@
   }
 
   async function saveAll() {
+    if (state.saving || state.adding || !state.photos.length) return;
+    var storageAllowed = await ensureStoragePermission();
+    if (!storageAllowed) {
+      showToast('未授予存储权限，无法保存到相册', 4000);
+      return;
+    }
     if (state.saving || state.adding || !state.photos.length) return;
     state.saving = true;
     state.saveDone = 0;
@@ -2106,8 +2172,9 @@
           if (v) p.overrides[key] = v; else delete p.overrides[key];
         }
         if (key === 'Make') updateBrandChips();
-        syncInfoScopeUI();
-        schedulePreview();
+        updateInfoActionState();
+        // 照片信息连续输入时合并预览重绘，减少低端机的绘制压力。
+        schedulePreview(120);
       });
     });
 
@@ -2118,7 +2185,9 @@
       if (!p) return;
       if (state.infoScope === 'global') {
         state.globalFields = {};
-        showToast('已清空全部照片的手动参数（单张单独设置仍保留）');
+        var remaining = countPerPhotoOverrides();
+        showToast('已清空全部照片的手动参数'
+          + (remaining > 0 ? '（另有 ' + remaining + ' 张单张覆盖仍保留）' : ''));
       } else {
         p.overrides = {};
         showToast('已清空当前照片的手动参数');

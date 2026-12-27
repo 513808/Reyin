@@ -9,8 +9,8 @@
 功能与品牌 Logo 素材基于开源项目 [ggchivalrous/yiyin（壹印）](https://github.com/ggchivalrous/yiyin)（GPL-3.0）
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Android](https://img.shields.io/badge/Android-10%2B-3DDC84.svg)](#下载与安装)
-[![Version](https://img.shields.io/badge/version-1.0.3-b45309.svg)](https://github.com/513808/Reyin/releases)
+[![Android](https://img.shields.io/badge/Android-8%2B-3DDC84.svg)](#下载与安装)
+[![Version](https://img.shields.io/badge/version-1.0.4-b45309.svg)](https://github.com/513808/Reyin/releases)
 [![AI cloned](https://img.shields.io/badge/AI--cloned-DeepSeek-6f42c1.svg)](#ai-声明与来源)
 
 </div>
@@ -50,14 +50,14 @@ Reyin 是一个完全离线的安卓照片印框工具：选择照片 → 自动
 ## 下载与安装
 
 - 最新版 APK：[Releases · Reyin](https://github.com/513808/Reyin/releases/latest)
-- 文件：`Reyin-v1.0.3.apk`（约 145 KB）
-- 包名：`com.dsh.reyin` ｜ 最低 Android 10（minSdk 29）｜ targetSdk 34
-- 不申请任何权限：没有网络权限，也没有存储权限（选图走系统文件选择器，保存走 MediaStore）
+- 文件：`Reyin-v1.0.4.apk`（约 145 KB）
+- 包名：`com.dsh.reyin` ｜ 最低 Android 8（minSdk 26）｜ targetSdk 34
+- 权限：Android 10+ 不申请任何权限，没有网络权限，也没有存储权限（选图走系统文件选择器，保存走 MediaStore）；Android 8/9 没有网络权限，首次保存时申请一次「存储」权限用来写入 `Pictures/Reyin`
 - 输出目录：相册 `Pictures/Reyin`，不会改动原图
 
 安装步骤：下载 APK → 在手机「文件」里点开 → 如系统提示，允许安装未知来源应用 → 安装并打开。
 
-> 安装包是自签名 APK，不在任何应用商店上架。**v1.0.3 起使用新的本地签名钥，与 v1.0.2 及更早版本不兼容**：如果手机上装过旧版，请先卸载旧版再安装 v1.0.3。卸载不会删除相册里的原图或已经保存的印框照片，但会清空 App 内设置。之后同一把签名钥构建的版本才能互相覆盖；自行从源码构建会生成另一把本地签名钥，同样需要先卸载再安装。
+> 安装包是自签名 APK，不在任何应用商店上架。**v1.0.3 起使用新的本地签名钥，与 v1.0.2 及更早版本不兼容**：如果手机上装过 v1.0.2 或更早版本，请先卸载旧版再安装 v1.0.4（或 v1.0.3）。**v1.0.4 与 v1.0.3 使用同一把签名钥，可以直接覆盖升级。** 卸载不会删除相册里的原图或已经保存的印框照片，但会清空 App 内设置。之后同一把签名钥构建的版本才能互相覆盖；自行从源码构建会生成另一把本地签名钥，同样需要先卸载再安装。
 
 ## 主要功能
 
@@ -73,14 +73,23 @@ Reyin 是一个完全离线的安卓照片印框工具：选择照片 → 自动
   - 顶部可切换「全部照片」（默认）和「仅当前照片」。全局值会作用于当前这一批的每张照片，单张设置优先；单张时可一键「用当前照片的信息应用到全部（N 张）」。
   - 全局值只对本次打开有效，清空照片或重开 App 后会重置；不会写入相册原图。
   - 老相机、CCD 相机或没有 EXIF 的照片：在「照片信息」里点选相机品牌即可套用 Logo，也可以手动填写或覆盖各字段。
+- **全局信息操作更利落**：连续填写照片信息时合并预览重绘，不再每次输入都重写范围提示；切换范围不改变当前照片的有效信息。有单张覆盖时，范围提示和「应用 / 清空」反馈会显示剩余单张覆盖数量；规则不变：全局值只对本次打开有效，单张覆盖优先。
 - **相机品牌 Logo**：内置 11 个海外相机品牌（白 / 黑两套 SVG，随背景自动配色）：佳能 Canon、尼康 Nikon、索尼 Sony、松下 Panasonic（显示 LUMIX）、奥林巴斯 Olympus、富士 Fujifilm、徕卡 Leica、哈苏 Hasselblad、宾得 Pentax、理光 Ricoh、适马 Sigma。
   - 支持常见别名：LUMIX → 松下，OM Digital Solutions / OM System → 奥林巴斯；没有厂商信息时按系列名识别：佳能 EOS / PowerShot / IXUS / IXY / ELPH / Kiss，尼康 COOLPIX / Nikon 1 / D 系列 / DF / Z 系列，松下 DMC / DC 及 FZ / LX / TZ / ZS / FS / FP / FH / FT / SZ / LZ / LS / GX / GH / GF / GM，奥林巴斯 Camedia / Stylus / Tough / OM-D / PEN / mju / μ、E- / XZ / TG / SZ / FE / SP / C- 等。
   - 其它品牌也有对应识别：索尼 DSC / ILCE / NEX / SLT / Alpha，富士 FinePix / GFX / X 系列 / X100 / X70 / X80 / XQ，宾得 K / 645 / Q / *ist，理光 GR / GXR / Theta，适马 DP / SD / fp，徕卡 D / V / C-LUX / Digilux / M 系列 / Q2 / Q3，哈苏 X1D / X2D / 907X / HxD / Lunar / Stellar。
   - 用了品牌 Logo 时，会自动去掉型号里重复的品牌词（`NIKON D60` → Logo + `D60`）。
 - **删除照片**：照片条上方有独立的「删除照片」按钮，点开后进入多选列表，二次确认后才移除。只从当前编辑列表移除，不会删除相册原图；缩略图上不再有 `×` 按钮。
-- **输出**：长边 4096 / 3072 / 2048 / 原始尺寸；JPG（质量 60–100）/ PNG。选择「原始尺寸」且超过约 4800 万像素时会自动等比缩小，并在预览中标示「已限缩」，避免手机内存不足。
+- **输出**：长边 4096 / 3072 / 2048 / 原始尺寸；JPG（质量 60–100）/ PNG。选择「原始尺寸」时按完整尺寸输出，不再在 4800 万像素时自动缩小；超过约 1 亿像素仍会提示内存风险并拦截，避免手机内存不足。
 - **不完整的文字自动处理**：单行超宽时自动缩小字号，保证完整显示；整行没有有效信息时自动隐藏。
-- **保存**：逐张生成并通过 JS 桥分块写入相册 `Pictures/Reyin`（Android 10+ 无需存储权限）。版式、文字和输出设置自动保存；照片只存在内存里，不保存副本。
+- **保存**：逐张生成并通过 JS 桥分块写入相册 `Pictures/Reyin`。Android 10+ 无需存储权限；Android 8/9 在首次保存前申请存储权限，拒绝时不会写入。版式、文字和输出设置自动保存；照片只存在内存里，不保存副本。
+
+### 1.0.4 的更新
+
+- 最低版本从 Android 10 降到 Android 8（minSdk 26）；Android 8/9 首次保存前申请存储权限，Android 10+ 仍然不申请存储权限、没有网络权限。
+- 「原始尺寸」不再在 4800 万像素时自动缩小，也不再有「已限缩」提示；保留约 1 亿像素的硬上限保护，超过时会拦截并提示把尺寸调小。
+- 优化「照片信息」连续输入、范围切换和实时预览：输入时合并重绘、不反复重写范围提示；应用 / 清空与范围提示会显示剩余单张覆盖数量。全局值仅本次打开有效、单张覆盖优先的规则不变。
+- 兼容 Android 8 自带的旧 WebView：补上 `Object.fromEntries` 回退，并移除 EXIF 库中仅 Node 使用的动态 `import` 写法。
+- v1.0.4 沿用 v1.0.3 的签名钥，可直接覆盖升级；v1.0.2 及更早仍需先卸载。
 
 ### 1.0.3 的更新
 
@@ -105,7 +114,7 @@ python3 tools/make_icon.py       # 可选：重新生成图标（加 --preview �
 bash tools/build.sh              # aapt2 → javac → d8 → zip → zipalign → apksigner
 ```
 
-产物在 `dist/Reyin-v1.0.3.apk`。
+产物在 `dist/Reyin-v1.0.4.apk`。
 
 签名可用环境变量指定：
 
@@ -113,7 +122,7 @@ bash tools/build.sh              # aapt2 → javac → d8 → zip → zipalign �
 export REYIN_KEYSTORE=/path/to/your.jks
 export REYIN_KEY_ALIAS=reyin
 export REYIN_KEY_PASS=your-password
-export REYIN_VERSION=1.0.3
+export REYIN_VERSION=1.0.4
 ```
 
 不设置 `REYIN_KEYSTORE` 时，脚本会生成一个仅供本地测试的 `dist/reyin-local.jks`（口令为本地默认值），**不要用它发布正式版本**。
@@ -140,10 +149,10 @@ docs/               README 使用的截图、图标与示例照片
 
 ## 已知限制
 
-- 最低 Android 10；在较旧 WebView / 系统上未做完整兼容测试。
+- 最低 Android 8（minSdk 26）；Android 8/9 首次保存需要存储权限。Android 8 自带的旧 WebView 可能缺少 flex `gap` 等较新的 CSS 特性，界面间距会偏紧；本项目未在 Android 8/9 真机上验证。
 - HEIC 等浏览器无法解码的格式会提示失败，建议使用 JPG / PNG。
-- 「原始尺寸」超过约 4800 万像素会自动缩小；输出长边可能因取整少 1 像素。
-- 自签名 APK；v1.0.3 与 v1.0.2 及更早版本签名不同，不能覆盖升级。之后要用同一把签名钥构建才能互相覆盖；如果要和朋友保持可覆盖升级，也需要继续用同一把签名钥。
+- 「原始尺寸」按完整尺寸输出，不再在 4800 万像素时自动缩小；超过约 1 亿像素会报错拦截。输出长边可能因取整少 1 像素。
+- 自签名 APK；v1.0.3 起使用新的签名钥，v1.0.4 与 v1.0.3 同钥可覆盖升级，但与 v1.0.2 及更早版本不兼容。之后要用同一把签名钥构建才能互相覆盖；如果要和朋友保持可覆盖升级，也需要继续用同一把签名钥。
 - 照片信息里的「全部照片」值只在本次运行有效：清空照片或重开 App 后会重置；版式、文字和输出设置会自动保存。
 - 本项目由 AI 生成代码，虽经过本地测试（无头浏览器渲染、导出与 APK 校验），但未在所有机型上验证；使用前请自行备份原图。
 - 只处理照片，不处理 RAW 格式；不包含修图、裁剪功能。
@@ -164,10 +173,12 @@ docs/               README 使用的截图、图标与示例照片
 
 > **AI-cloned disclosure**: This project was cloned and rewritten by AI (DeepSeek) under user direction, based on the open-source desktop app [yiyin](https://github.com/ggchivalrous/yiyin) by ggchivalrous (GPL-3.0). It is an independent Android implementation, not an official Android port, and is not affiliated with or endorsed by the original author. Brand logo SVGs come from the original repository. Licensed under GPL-3.0.
 
-Features: batch processing, EXIF parsing, blurred/solid backgrounds, adjustable margins/rounded corners/shadows, editable text content blocks (camera+model, exposure settings, lens, date, signature, custom text), 11 built-in camera-brand logos, manual metadata override, output caps (long edge 4096/3072/2048/original with a 48 MP safety auto-shrink), JPG/PNG, saves to `Pictures/Reyin` with no storage permission and no network permission.
+Features: batch processing, EXIF parsing, blurred/solid backgrounds, adjustable margins/rounded corners/shadows, editable text content blocks (camera+model, exposure settings, lens, date, signature, custom text), 11 built-in camera-brand logos, manual metadata override, output caps (long edge 4096/3072/2048/original; original is no longer auto-shrunk at 48 MP and a hard error guard remains around 100 MP), JPG/PNG, saves to `Pictures/Reyin`; Android 10+ needs no storage permission, Android 8/9 asks for storage permission before the first save, and no network permission is requested.
+
+In 1.0.4: the minimum Android version is lowered to 8 (minSdk 26). Metadata entry, scope switching and live preview are lighter: previews are coalesced, the scope hint is only rewritten when needed, and apply / clear feedback plus the hint show how many per-photo overrides remain. The rule is unchanged: global values last for the current session only and per-photo overrides take precedence. Original-size output no longer auto-shrinks at 48 MP; a hard error guard remains around 100 MP. Old-WebView compatibility includes an `Object.fromEntries` fallback and removal of a Node-only dynamic import from the bundled EXIF library.
 
 In 1.0.3: batch metadata with "all photos / current photo only" scope (global batch values last for the current session only; per-photo values take precedence), a dedicated multi-select "Delete photos" button with a second confirmation (removes entries from the edit list only, never gallery originals), an adjustable frame-border size for the automatic aspect-ratio mode, and extended model-series recognition for Olympus, Panasonic, Nikon compact and other camera lines. The top batch hint bar is gone.
 
-> **Signing note**: v1.0.3 uses a new local signing key and cannot be installed as an upgrade over v1.0.2 or earlier. Uninstall the old version first; gallery photos and saved frames are not affected, but app settings will be cleared.
+> **Signing note**: v1.0.3 introduced a new local signing key and cannot be installed as an upgrade over v1.0.2 or earlier. v1.0.4 shares the v1.0.3 key and can upgrade directly from v1.0.3. For v1.0.2 or earlier, uninstall the old version first; gallery photos and saved frames are not affected, but app settings will be cleared.
 
 Read the Chinese sections above for installation, build steps and limitations.

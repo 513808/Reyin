@@ -35,7 +35,7 @@ done
 
 OUT="$ROOT/build"
 DIST="$ROOT/dist"
-VERSION="${REYIN_VERSION:-1.0.3}"
+VERSION="${REYIN_VERSION:-1.0.4}"
 KEYSTORE="${REYIN_KEYSTORE:-$DIST/reyin-local.jks}"
 KEY_ALIAS="${REYIN_KEY_ALIAS:-reyin}"
 if [ -z "${REYIN_KEY_PASS:-}" ]; then
@@ -66,14 +66,14 @@ echo "== 3/6 aapt2 link"
   --java "$OUT/gen" \
   --auto-add-overlay \
   -A android/assets \
-  --min-sdk-version 29 \
+  --min-sdk-version 26 \
   --target-sdk-version 34
 
 echo "== 4/6 javac + d8"
 JAVA_SOURCES=$(find "$OUT/gen" android/src -name '*.java')
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$PLATFORM" -d "$OUT/classes" $JAVA_SOURCES
 CLASS_FILES=$(find "$OUT/classes" -name '*.class')
-"$D8" --lib "$PLATFORM" --min-api 29 --output "$OUT/dex" $CLASS_FILES
+"$D8" --lib "$PLATFORM" --min-api 26 --output "$OUT/dex" $CLASS_FILES
 
 echo "== 5/6 组装 APK"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"

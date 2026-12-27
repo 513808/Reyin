@@ -29,6 +29,10 @@ Third-party components
 
 2. exifr 7.1.3 (EXIF reader): web/vendor/exifr.umd.js
    License: MIT, see web/vendor/EXIFR-LICENSE.txt.
+   Local compatibility patch: the Node-only dynamic import fallback was
+   replaced so the library parses in the older WebView shipped with
+   Android 8; the browser code path and EXIF output are unchanged. The
+   page also defines an Object.fromEntries fallback for older WebView.
 
 3. Camera brand names and logos (Canon, Nikon, Sony, Panasonic/LUMIX,
    Olympus, Fujifilm, Leica, Hasselblad, Pentax, Ricoh, Sigma) are

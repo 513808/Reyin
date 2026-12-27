@@ -269,7 +269,7 @@ input, select, textarea, button { scroll-margin-bottom: 110px; }
 .thumb:active { transform: scale(0.97); }
 .thumb.active { border-color: var(--accent); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb-fail { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
+.thumb-fail { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
 
 /* ---------- 编辑器 ---------- */
 .editor { margin-top: 12px; }
@@ -736,7 +736,10 @@ body.modal-open { overflow: hidden; }
 
 .modal {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 60;
   display: flex;
   align-items: flex-end;
@@ -746,7 +749,10 @@ body.modal-open { overflow: hidden; }
 
 .modal-backdrop {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(20, 18, 14, 0.46);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
@@ -838,7 +844,10 @@ body.modal-open { overflow: hidden; }
 .delete-item.selected { border-color: var(--accent); }
 .delete-item img {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -846,7 +855,10 @@ body.modal-open { overflow: hidden; }
 }
 .delete-fail {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -905,6 +917,8 @@ body.modal-open { overflow: hidden; }
 .dialog {
   position: relative;
   z-index: 1;
+  width: calc(100vw - 40px);
+  max-width: 340px;
   width: min(340px, calc(100vw - 40px));
   padding: 18px;
   border-radius: 18px;
